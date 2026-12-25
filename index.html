@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Snowman, In Code — Nischay Soni</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,600;0,700;0,800;1,700&family=Playfair+Display:wght@600;700&family=Poppins:ital,wght@0,500;0,600;1,800&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; overflow: hidden; background: #03040a; color: #dce6ff; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  #stage {
+    position: relative;
+    height: 100%;
+    margin: auto;
+    overflow: hidden;
+    background: #04050d;
+  }
+
+  .mood {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 1.2s ease;
+  }
+  #mood-verse {
+    background:
+      radial-gradient(95% 60% at 15% 15%, rgba(49, 24, 112, 0.72), transparent 70%),
+      radial-gradient(95% 65% at 92% 78%, rgba(16, 44, 92, 0.65), transparent 70%);
+    opacity: 1;
+  }
+  #mood-chorus {
+    background:
+      radial-gradient(95% 65% at 82% 20%, rgba(14, 116, 144, 0.68), transparent 70%),
+      radial-gradient(95% 65% at 18% 82%, rgba(30, 58, 138, 0.74), transparent 70%);
+    opacity: 0;
+  }
+  #mood-finale {
+    background:
+      radial-gradient(85% 55% at 50% 42%, rgba(185, 125, 32, 0.38), transparent 68%),
+      radial-gradient(95% 65% at 50% 80%, rgba(14, 82, 128, 0.55), transparent 72%);
+    opacity: 0;
+  }
+
+  canvas, #glow, #title { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #glow {
+    background: radial-gradient(65% 40% at 50% 45%, rgba(92, 225, 255, 0.40), rgba(216, 150, 255, 0.15) 55%, transparent);
+    opacity: 0;
+  }
+
+  #world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    transform-style: preserve-3d;
+    backface-visibility: visible;
+    white-space: pre;
+    font-weight: 700;
+    line-height: 1.75;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  #tabs {
+    position: absolute;
+    top: -3.2em;
+    left: 0;
+    font-size: 0.52em;
+    color: #7f8bb5;
+    letter-spacing: 0.04em;
+  }
+  #tabs b {
+    color: #cfe0ff;
+    border-bottom: 2px solid #6fe7ff;
+    padding-bottom: 4px;
+    margin-right: 1.8em;
+  }
+
+  .ln { position: relative; width: max-content; opacity: 0; transition: opacity 0.24s ease; }
+  .ln span { opacity: 0; }
+
+  .k { color: #d896ff; text-shadow: 0 0 12px rgba(216, 150, 255, 0.42); }
+  .s { color: #ffe082; text-shadow: 0 0 15px rgba(255, 224, 130, 0.50); }
+  .f { color: #5ce1ff; text-shadow: 0 0 12px rgba(92, 225, 255, 0.42); }
+  .y { color: #ff79c6; text-shadow: 0 0 15px rgba(255, 121, 198, 0.50); }
+  .p { color: #79f2d0; }
+
+  #strip, #cur { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+  #strip {
+    left: -1em;
+    height: 1.75em;
+    width: calc(100% + 2em);
+    background: linear-gradient(90deg, rgba(111, 231, 255, 0.22), rgba(216, 150, 255, 0.08) 70%, transparent);
+    border-left: 2.5px solid #6fe7ff;
+  }
+
+  #cur {
+    width: 0.09em;
+    height: 1.15em;
+    background: #ffffff;
+    box-shadow: 0 0 0.42em #8fe9ff;
+  }
+  #cur::before, #cur::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  #cur::before { width: 2.9em; height: 2px; background: linear-gradient(90deg, transparent, #bff3ff, transparent); }
+  #cur::after  { width: 2px; height: 2.6em; background: linear-gradient(transparent, #bff3ff, transparent); }
+
+  #mark {
+    position: absolute;
+    right: 5.5%;
+    bottom: 12%;
+    font-family: 'Poppins', sans-serif;
+    font-style: italic;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: 2px;
+    background: linear-gradient(135deg, rgba(186, 230, 253, 0.45), rgba(56, 189, 248, 0.14));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    pointer-events: none;
+  }
+
+  #title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    opacity: 0;
+    text-align: center;
+    padding-bottom: 8vh;
+  }
+  #title b {
+    font-size: clamp(18px, 5.2vw, 24px);
+    color: #ffe082;
+    text-shadow: 0 0 20px rgba(255, 224, 130, 0.8), 0 0 44px rgba(92, 225, 255, 0.58);
+  }
+  #title i {
+    font-family: 'Poppins', sans-serif;
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.35em;
+    color: rgba(186, 230, 253, 0.85);
+  }
+
+  #card {
+    position: absolute;
+    left: 7%;
+    right: 7%;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 28px 22px 24px;
+    border-radius: 22px;
+    background: rgba(13, 15, 34, 0.94);
+    border: 1px solid rgba(165, 180, 252, 0.18);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+    text-align: center;
+    z-index: 20;
+  }
+  .badge {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(216, 150, 255, 0.3);
+    background: rgba(216, 150, 255, 0.08);
+    font-size: 10px;
+    letter-spacing: 2.2px;
+    color: #e9d5ff;
+    margin-bottom: 14px;
+  }
+  #card h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 27px;
+    font-weight: 600;
+    color: #f8fafc;
+    margin-bottom: 6px;
+  }
+  #card small {
+    display: block;
+    color: #93a0c9;
+    font-size: 11.5px;
+    margin-bottom: 18px;
+  }
+  .credit {
+    margin-top: 20px;
+    margin-bottom: 0;
+    font-size: 10.5px;
+    color: rgba(148, 163, 184, 0.52);
+    letter-spacing: 1px;
+  }
+  label, .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 13px 14px;
+    margin: 11px 0;
+    border: 1px dashed rgba(165, 180, 252, 0.28);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.45);
+    font-size: 12.5px;
+    color: #e2e8f0;
+    cursor: pointer;
+  }
+  .tag {
+    font-size: 9.5px;
+    letter-spacing: 1.2px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+  }
+  .tag.on { background: rgba(92, 225, 255, 0.22); color: #7fe7ff; }
+
+  button.cta {
+    border: 0;
+    border-radius: 999px;
+    padding: 13px 34px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    background: linear-gradient(135deg, #d8f3ff, #c9a2ff);
+    color: #090b18;
+    margin-top: 12px;
+    cursor: pointer;
+    box-shadow: 0 0 26px rgba(201, 162, 255, 0.35);
+  }
+  button.cta:active { transform: scale(0.96); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="mood-verse" class="mood"></div>
+  <div id="mood-chorus" class="mood"></div>
+  <div id="mood-finale" class="mood"></div>
+  <div id="glow"></div>
+  <canvas id="cv"></canvas>
+
+  <div id="world">
+    <div id="tabs"><b>snowman.ts</b>winter.glsl</div>
+    <div id="strip"></div>
+    <div id="code"></div>
+    <div id="cur"></div>
+  </div>
+
+  <div id="mark">NSX</div>
+  <div id="title"><b></b><i>NSX STUDIO</i></div>
+
+  <div id="card">
+    <div id="s1">
+      <div class="badge">✦ STUDIO SETUP ✦</div>
+      <h1>Prepare Scene</h1>
+      <small>load your soundtrack &amp; winter ambience</small>
+      <label>
+        <span id="fn">🎵 Select Audio (.mp3)</span>
+        <span class="tag" id="ftag">OPTIONAL</span>
+        <input id="file" type="file" accept="audio/*" hidden>
+      </label>
+      <div class="row" id="snow-row">
+        <span>❄️ Playback Snow</span>
+        <span class="tag on" id="t">ON</span>
+      </div>
+      <button class="cta" id="next">CONTINUE →</button>
+      <small class="credit">made with code • Nischay Soni</small>
+    </div>
+
+    <div id="s2" hidden>
+      <div class="badge">✦ CODED BY NISCHAY SONI ✦</div>
+      <h1>Snowman, In Code</h1>
+      <small>turning winter into logic</small>
+      <button class="cta" id="go">▶ START</button>
+      <small class="credit">made with code • Nischay Soni</small>
+    </div>
+  </div>
+</div>
+
+<script>
+const SCRIPT = [
+  [0.00,  0.35, `async function forever(you) {`, true],
+  [0.30,  3.25, `  await tell(you, "I'm never leaving");`, true],
+  [3.95,  1.50, `  because(im("Mrs. Snow"));`, false],
+  [5.75,  1.55, `  until(death).weFreeze();`, true],
+  [7.55,  3.25, `  you = my.home("for all seasons");`, false],
+  [11.20, 1.45, `  comeOn(lets.go());`, true],
+  [14.25, 3.20, `  go.belowZero().hideFrom("the sun");`, true],
+  [17.85, 1.55, `  love(you, "forever");`, false],
+  [19.65, 1.50, `  where(we.have("some fun"));`, false],
+  [21.45, 1.55, `  setCourse("the North Pole");`, true],
+  [23.25, 1.45, `  live({ happily: true });`, false],
+  [25.00, 1.60, `  please.dontCry({ tears: 0 });`, true],
+  [26.85, 1.40, `  season = "Christmas, baby";`, true],
+  [28.50, 2.00, `  return my.snowman + me; }`, true]
+];
+
+const HERO = /^(forever|you|death|home|belowZero|snowman|me)$/;
+const CHORUS = 14.25;
+
+const $ = id => document.getElementById(id);
+const stage = $('stage'), world = $('world'), cv = $('cv'), g = cv.getContext('2d');
+
+let W, H, audio, an, bins, snow = true, rows = [], END, FIN, bw, bh, active = -1, wide = null, running = false;
+const cam = { x: 0, y: 0, s: 1.55, rx: 16, ry: -32, rz: -14 };
+const vel = { x: 0, y: 0, s: 0, rx: 0, ry: 0, rz: 0 };
+let parts = [], rings = [], flakes = [], glintPhase = 0, shakeAmp = 0;
+
+function size() {
+  W = Math.min(innerWidth, innerHeight * 0.62);
+  H = innerHeight;
+  stage.style.width = W + 'px';
+  const d = Math.min(devicePixelRatio || 1, 1.5);
+  cv.width = W * d;
+  cv.height = H * d;
+  g.setTransform(d, 0, 0, d, 0, 0);
+  flakes = Array.from({ length: 56 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 0.7 + Math.random() * 1.8,
+    v: 16 + Math.random() * 34
+  }));
+}
+size();
+window.addEventListener('resize', size);
+
+function build() {
+  world.style.fontSize = W * 0.090 + 'px';
+  $('code').textContent = '';
+
+  rows = SCRIPT.map(([t, dur, text, punch]) => {
+    const el = document.createElement('div');
+    el.className = 'ln';
+    const chars = [], words = [];
+
+    for (const m of text.matchAll(/"[^"]*"?|\w+|\s+|./g)) {
+      const w = m[0];
+      const next = text[m.index + w.length];
+      const c = w[0] === '"' ? 's'
+              : /^(const|await|return|if|new|async|function)$/.test(w) ? 'k'
+              : HERO.test(w) ? 'y'
+              : next === '(' ? 'f'
+              : /\w/.test(w) ? '' : 'p';
+
+      const first = chars.length;
+      for (const ch of w) {
+        const s = document.createElement('span');
+        s.textContent = ch;
+        s.className = c;
+        el.append(s);
+        chars.push(s);
+      }
+      if (/\w/.test(w)) words.push({ a: first, b: chars.length - 1, hero: HERO.test(w) });
+    }
+
+    $('code').append(el);
+    return { t, dur, punch, el, chars, words, n: 0 };
+  });
+
+  for (const r of rows) {
+    r.y = r.el.offsetTop + r.el.offsetHeight / 2;
+    r.x = r.chars.map(s => s.offsetLeft);
+    r.w = r.chars.map(s => s.offsetWidth);
+    r.width = r.el.offsetWidth;
+  }
+
+  bw = Math.max(...rows.map(r => r.width));
+  bh = $('code').offsetHeight;
+  FIN = 32.10;
+  END = 34.60;
+}
+
+function triggerShake(power = 1.0) {
+  shakeAmp = Math.max(shakeAmp, power);
+}
+
+function burst(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283;
+    const v = 170 + Math.random() * 480;
+    parts.push({
+      x, y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      l: 0.75,
+      c: i % 3 ? '#bfeaff' : '#ffe082'
+    });
+  }
+}
+
+function spawnRing(x, y, color = '#7fe7ff') {
+  rings.push({ x, y, r: 8, maxR: W * 0.80, alpha: 0.75, color });
+}
+
+function crystal(x, y, r, a) {
+  g.beginPath();
+  for (let k = 0; k < 3; k++) {
+    const q = a + k * 1.047;
+    const c = Math.cos(q) * r;
+    const s = Math.sin(q) * r;
+    g.moveTo(x - c, y - s);
+    g.lineTo(x + c, y + s);
+  }
+  g.stroke();
+}
+
+let prev = 0, clock = 0, done = false, chorusRingFired = false, finaleRingFired = false;
+
+function frame(now) {
+  const dt = Math.min((now - prev) / 1000 || 0.016, 0.05);
+  prev = now;
+  let bass = 0;
+
+  if (running) {
+    clock = (audio && !audio.paused && !audio.ended) ? audio.currentTime : clock + dt;
+    if (an) {
+      an.getByteFrequencyData(bins);
+      bass = (bins[1] + bins[2] + bins[3]) / 765;
+    }
+
+    if (clock >= 28.50) {
+      $('mood-verse').style.opacity = 0;
+      $('mood-chorus').style.opacity = 0;
+      $('mood-finale').style.opacity = 1;
+    } else if (clock >= CHORUS) {
+      $('mood-verse').style.opacity = 0;
+      $('mood-chorus').style.opacity = 1;
+      $('mood-finale').style.opacity = 0;
+    } else {
+      $('mood-verse').style.opacity = 1;
+      $('mood-chorus').style.opacity = 0;
+      $('mood-finale').style.opacity = 0;
+    }
+
+    let i = -1;
+    while (i + 1 < rows.length && rows[i + 1].t <= clock) i++;
+
+    const r = rows[Math.max(i, 0)];
+    const p = i < 0 ? 0 : Math.min(1, (clock - r.t) / r.dur);
+    const vocalP = Math.pow(p, 0.85);
+    const n = Math.floor(vocalP * r.chars.length);
+
+    for (let j = 0; j < i; j++) {
+      const o = rows[j];
+      while (o.n < o.chars.length) o.chars[o.n++].style.opacity = 1;
+    }
+    while (r.n < n) r.chars[r.n++].style.opacity = 1;
+
+    const inMidHold = clock > 12.65 && clock < CHORUS;
+    const inEndSpin = clock >= 30.55;
+    const isWide = inMidHold || inEndSpin;
+    const fresh = i !== active;
+
+    if (fresh || isWide !== wide) {
+      active = i;
+      wide = isWide;
+      rows.forEach((o, j) => {
+        o.el.style.opacity = j > i ? 0 : wide ? 0.96 : j === i ? 1 : Math.max(0.16, 0.54 - (i - j - 1) * 0.16);
+      });
+    }
+
+    const k = Math.min(n, r.chars.length - 1);
+    const cx = n ? r.x[k] + (n > k ? r.w[k] : 0) : 0;
+    const word = r.words.find(w => w.b >= k) || r.words[r.words.length - 1] || { a: 0, b: r.chars.length - 1 };
+    const x0 = r.x[word.a];
+    const ww = r.x[word.b] + r.w[word.b] - x0;
+    const ch = clock >= CHORUS;
+    const side = i % 2 ? 1 : -1;
+
+    const arcX = Math.sin(p * Math.PI) * side * (ch ? 34 : 20);
+    const arcY = -Math.sin(p * Math.PI) * (ch ? 24 : 14);
+
+    let T;
+    if (inEndSpin) {
+      const spinProg = Math.min(1, Math.max(0, (clock - 30.55) / 1.55));
+      const spinEase = 0.5 - 0.5 * Math.cos(Math.PI * spinProg);
+      T = {
+        x: bw / 2,
+        y: bh / 2,
+        s: Math.min(0.84 * W / bw, 0.64 * H / bh),
+        rx: 6 * (1 - spinEase),
+        ry: 360 * spinEase,
+        rz: 0
+      };
+    } else if (inMidHold) {
+      const holdProg = Math.min(1, (clock - 12.65) / (CHORUS - 12.65));
+      T = {
+        x: bw / 2,
+        y: bh / 2,
+        s: Math.min(0.82 * W / bw, 0.62 * H / bh) * (0.94 + 0.14 * holdProg),
+        rx: 22,
+        ry: -45 + 90 * holdProg,
+        rz: -16 + 32 * holdProg
+      };
+    } else {
+      const z = word.hero ? 2.50 : ch ? 2.04 + 0.26 * Math.sin(clock * 2.4) : 2.14;
+      const bankAngle = ch ? 40 : 26;
+      const rollAngle = ch ? 20 : 12;
+      T = {
+        x: x0 + ww / 2 + arcX,
+        y: r.y + arcY,
+        s: Math.min(z / 2.2, 0.80 * W / ww),
+        rx: ch ? 20 * Math.sin(clock * 1.9) : 13 * Math.cos(clock * 1.3),
+        ry: side * bankAngle + Math.cos(p * Math.PI) * 14,
+        rz: -side * rollAngle - Math.sin(p * Math.PI) * 8
+      };
+    }
+
+    for (const q in cam) {
+      const K = q === 's' ? 34 : (inEndSpin ? 28 : 40);
+      vel[q] += (K * (T[q] - cam[q]) - 1.85 * Math.sqrt(K) * vel[q]) * dt;
+      cam[q] += vel[q] * dt;
+    }
+
+    shakeAmp *= Math.pow(0.015, dt);
+    const shakeX = Math.sin(now * 0.085) * shakeAmp * 11;
+    const shakeY = Math.cos(now * 0.11) * shakeAmp * 9;
+    const shakeRot = Math.sin(now * 0.095) * shakeAmp * 2.4;
+
+    const s = cam.s * (1 + bass * 0.035 + shakeAmp * 0.06);
+    world.style.transform =
+      `translate3d(${W / 2 + shakeX}px, ${H * 0.43 + shakeY}px, 0) perspective(950px) ` +
+      `rotateX(${cam.rx}deg) rotateY(${cam.ry}deg) rotateZ(${cam.rz + shakeRot}deg) ` +
+      `scale(${s}) translate3d(${-cam.x}px, ${-cam.y}px, 0)`;
+
+    const lh = r.el.offsetHeight;
+    $('strip').style.transform = `translate3d(0, ${r.y - lh / 2}px, 0)`;
+    $('strip').style.opacity = wide ? 0 : 1;
+    $('cur').style.transform = `translate3d(${cx}px, ${r.y - lh / 3}px, 0)`;
+    $('cur').style.opacity = Math.sin(clock * 10) > -0.5 ? 1 : 0.3;
+
+    const screenCurX = W / 2 + (cx - cam.x) * s * 0.45;
+    const screenCurY = H * 0.43 + (r.y - cam.y) * s * 0.45;
+
+    if (fresh && i >= 0 && clock < FIN) {
+      burst(screenCurX, screenCurY, ch ? 34 : 20);
+      glintPhase = 1.0;
+      if (r.punch) triggerShake(ch ? 1.15 : 0.85);
+    }
+
+    if (clock >= CHORUS && !chorusRingFired) {
+      chorusRingFired = true;
+      spawnRing(W * 0.5, H * 0.43, '#5ce1ff');
+    }
+    if (clock >= 28.50 && !finaleRingFired) {
+      finaleRingFired = true;
+      spawnRing(W * 0.5, H * 0.43, '#ffe082');
+    }
+
+    const f = Math.min(1, Math.max(0, (clock - FIN) / 0.95));
+    world.style.opacity = 1 - f;
+    $('title').style.opacity = f;
+
+    if (f > 0 && !done) {
+      done = true;
+      for (let j = 0; j < 5; j++) burst(W * (0.15 + 0.175 * j), H * 0.43, 30);
+    }
+
+    if (audio && clock > END - 0.8) {
+      audio.volume = Math.max(0, Math.min(1, (END - clock) / 0.8));
+    }
+    if (clock > END) {
+      running = false;
+      if (audio) audio.pause();
+    }
+  }
+
+  $('glow').style.opacity = Math.min(0.88, bass * 1.18 + shakeAmp * 0.35);
+  g.clearRect(0, 0, W, H);
+
+  glintPhase *= 0.94;
+  if (running && !done) {
+    const glintX = W * 0.5 + Math.sin((cam.ry * Math.PI) / 180) * W * 0.65;
+    const grad = g.createLinearGradient(glintX - 90, 0, glintX + 90, H);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.5, `rgba(186, 230, 253, ${0.03 + glintPhase * 0.05})`);
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+  }
+
+  g.fillStyle = '#dcebff';
+  if (snow) {
+    const speedMult = clock >= CHORUS ? 1.45 : 1.0;
+    for (const f of flakes) {
+      f.y = (f.y + f.v * speedMult * dt) % H;
+      g.globalAlpha = 0.46;
+      g.fillRect(f.x + Math.sin(f.y / 50) * 8, f.y, f.r, f.r);
+    }
+  }
+
+  rings = rings.filter(rg => (rg.alpha -= dt * 0.85) > 0);
+  for (const rg of rings) {
+    rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 4.5);
+    g.globalAlpha = Math.max(0, rg.alpha);
+    g.strokeStyle = rg.color;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(rg.x, rg.y, rg.r, 0, 6.283);
+    g.stroke();
+  }
+
+  parts = parts.filter(p => (p.l -= dt * (done ? 0.22 : 1)) > 0);
+  for (const p of parts) {
+    const d = done ? Math.pow(0.08, dt) : 1;
+    p.vx *= d;
+    p.vy *= d;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt + (done ? 14 * dt : 0);
+    g.globalAlpha = Math.min(1, p.l * 1.6);
+    g.strokeStyle = p.c;
+    g.lineWidth = 1.3;
+
+    if (done) {
+      crystal(p.x, p.y, p.c[1] === 'b' ? 6.5 : 2.5, p.l * 3);
+    } else {
+      g.beginPath();
+      g.moveTo(p.x, p.y);
+      g.lineTo(p.x - p.vx * 0.08, p.y - p.vy * 0.08);
+      g.stroke();
+    }
+  }
+
+  g.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+$('file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  audio = new Audio(URL.createObjectURL(f));
+  const shortName = f.name.length > 18 ? f.name.slice(0, 15) + '...' : f.name;
+  $('fn').textContent = '🎵 ' + shortName;
+  $('ftag').textContent = 'LOADED';
+  $('ftag').classList.add('on');
+};
+
+$('snow-row').onclick = () => {
+  snow = !snow;
+  $('t').textContent = snow ? 'ON' : 'OFF';
+  $('t').classList.toggle('on', snow);
+};
+
+$('next').onclick = () => {
+  $('s1').hidden = true;
+  $('s2').hidden = false;
+};
+
+$('go').onclick = async () => {
+  await document.fonts.ready;
+  build();
+  $('title').querySelector('b').textContent = 'return my.snowman + me; ❄️';
+  $('card').hidden = true;
+
+  if (audio) {
+    try {
+      const A = window.AudioContext || window.webkitAudioContext;
+      const ctx = new A();
+      const src = ctx.createMediaElementSource(audio);
+      an = ctx.createAnalyser();
+      an.fftSize = 256;
+      bins = new Uint8Array(128);
+      src.connect(an);
+      an.connect(ctx.destination);
+      await ctx.resume();
+      audio.currentTime = 0;
+      await audio.play();
+    } catch (e) {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    }
+  }
+
+  cam.x = rows[0].width * 0.35;
+  cam.y = rows[0].y;
+  world.style.opacity = 1;
+  triggerShake(1.25);
+  burst(W * 0.5, H * 0.43, 34);
+  clock = 0;
+  running = true;
+};
+</script>
+</body>
+</html>
